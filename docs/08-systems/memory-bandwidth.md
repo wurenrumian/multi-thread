@@ -9,7 +9,7 @@ description: 单核与全核带宽、内存通道与 NUMA 带宽、STREAM 类测
 
 缓存页讲“命中哪一层”，这一页讲另一件事：**当数据必须从 DRAM 过一遍时，你被两个上限之一卡住——每秒能搬多少字节（带宽），或者一次能搬多快（延迟）。**
 
-结论：单核几乎永远打不满内存带宽，因为一个核能同时挂起的未完成访存有限；反过来，一旦线程数上去了、带宽接近理论上限的 60%–80%，再加线程只会让延迟变长。判断自己属于哪一种，只需要做一个实验：**加线程，看总带宽还涨不涨。**
+结论：单核几乎永远打不满内存带宽，因为一个核能同时挂起的未完成访存有限；反过来，一旦线程数上去了、带宽接近理论值的 60%–75%，再加线程只会让延迟变长。判断自己属于哪一种，只需要做一个实验：**加线程，看总带宽还涨不涨。**
 
 ## 1. 带宽从哪来：通道数 × 速率 × 位宽
 
@@ -51,10 +51,6 @@ $$
 下面这段是 STREAM Triad 的最小实现：`a[i] = b[i] + 2 * c[i]`，每次迭代读 16 B、写 8 B。它自包含、在 Windows clang 与 Linux 上都能编译；三个数组各 256 MiB，总计 768 MiB，远大于 L3 与 TLB 覆盖，确保测的是 DRAM。
 
 ```cpp
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -163,10 +159,14 @@ int main() {
 
 单核提升 57%，8 线程提升 15%，20 线程提升 24%——单核时省下的 RFO 流量立刻变成吞吐，核心数多了之后瓶颈转向内存控制器本身，省流量只换来小幅改善。这正是“先判断瓶颈层级，再选手段”的例子。
 
-核心改动只有这几行（完整程序省略 `Buffer` 与线程部分，与上文相同）：
+核心改动只有这几行（完整程序省略 `Buffer` 与线程部分，与上文相同；需要 `#include <immintrin.h>`，且只能在 x86-64 上编译）：
 
 ```cpp
-for (std::size_t i = begin; i + 4 <= end; i += 4) {
+// begin/end 先对齐到 4 个元素（32 B）：chunk = n / threads 不保证 begin 是
+// 4 的倍数，而未对齐的 _mm256_load_pd 会直接访问违例（= crash，不是慢）。
+const std::size_t ab = begin & ~std::size_t{3};
+const std::size_t ae = end & ~std::size_t{3};
+for (std::size_t i = ab; i + 4 <= ae; i += 4) {
     const __m256d vb = _mm256_load_pd(pb + i);
     const __m256d vc = _mm256_load_pd(pc + i);
     _mm256_stream_pd(pa + i, _mm256_fmadd_pd(vc, _mm256_set1_pd(2.0), vb));

@@ -13,7 +13,7 @@ description: 并发、体系结构、NUMA 与性能工程的书籍、论文、�
 
 | 材料 | 适合谁 | 怎么读 |
 | --- | --- | --- |
-| 《C++ Concurrency in Action》(2nd ed.), Anthony Williams | 所有 C++ 开发者 | 第 2–5 章精读；第 6–7 章（无锁结构）按需；第 9 章（高级线程管理）配合本站 09 章 |
+| 《C++ Concurrency in Action》(2nd ed.), Anthony Williams | 所有 C++ 开发者 | 第 2–5 章精读；第 6–7 章（基于锁与无锁的数据结构）按需；第 9 章（高级线程管理）配合本站 09 章 |
 | 《Computer Systems: A Programmer's Perspective》(CS:APP) | 想补系统基础 | 第 6 章（存储器层次）、第 8 章（异常控制流）、第 12 章（并发编程） |
 | 《Operating Systems: Three Easy Pieces》(OSTEP) | 想理解调度、虚拟内存、锁的实现 | 免费在线；线程与并发部分配合本站 02/03 章 |
 | cppreference: `std::memory_order` | 写无锁代码时 | 当手册查，不建议作为入门读物 |

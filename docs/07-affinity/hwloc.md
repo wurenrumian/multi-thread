@@ -279,7 +279,7 @@ plan: 2 threads -> 2 physical cores
 hwloc 有 Windows 后端，能识别处理器组（`Group` 对象）、物理核与缓存层次，`hwloc-ls` 也能在 Windows 上跑。但要说清楚边界：
 
 - **NUMA 与距离信息取决于系统与版本**，不要假设与 Linux 输出等价；跨组拓扑的表达也和 Linux 不同。
-- **P/E 核不会出现在标准对象类型里**。较新的 hwloc（本机的 2.14）已经提供 `hwloc-calc --cpukind` 参数，但某个平台后端是否填充它，要自己验证。
+- **P/E 核不会出现在标准对象类型里**。较新的 hwloc（WSL2 上实测的 2.14）已经提供 `hwloc-calc --cpukind` 参数，但某个平台后端是否填充它，要自己验证。
 - **线程级绑定在非 Linux 平台上受限**：hwloc 头文件明确写着 `HWLOC_CPUBIND_THREAD` 不能在非 Linux 系统上使用。Windows 上只能用进程级绑定，线程级要回到 `SetThreadGroupAffinity`。
 - **本机没有安装 Windows 版 hwloc**，上面这段是行为预期，不是实测结论。要在 Windows 上做严格验证，请用 [Windows 绑核](./windows) 里的 `GetLogicalProcessorInformationEx`，它给出的 `EfficiencyClass` 是权威来源。
 

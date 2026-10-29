@@ -203,7 +203,7 @@ explicit ThreadPool(std::size_t threads, std::size_t capacity,
 }
 ```
 
-`worker_loop` 的第一行就是 `guide::pin_to(cpus_[index % cpus_.size()])`（Windows 走 `SetThreadAffinityMask`，Linux 走 `sched_setaffinity`，见 `examples/common/affinity.h`）。
+`worker_loop` 做的第一件事就是绑核：第 `index` 个 worker 调 `guide::pin_to(cpus_[index % cpus_.size()])`（Windows 走 `SetThreadAffinityMask`，Linux 走 `sched_setaffinity`，见 `examples/common/affinity.h`）。调用方没传 `cpus` 时这一步会被跳过，`pinned` 保持 `false`。
 
 要在 NUMA 上再进一步，需要把「线程 → 节点」和「任务 → 节点」对齐：
 
@@ -230,20 +230,31 @@ explicit ThreadPool(std::size_t threads, std::size_t capacity,
 ```text
 === thread pool demo ===
 available cpus: 20, this thread runs on cpu 4
+[info] worker 0 pinned to cpu 0, currently on cpu 0
 [info] 一个任务实际执行在 cpu 3
+[ ok ] 线程池创建了工作线程
 [ ok ] 256 个任务的返回值求和正确 (5559680)
+[ ok ] 所有任务都被执行过
+[ ok ] 正常任务的结果不受异常任务影响
 [ ok ] 任务抛出的异常通过 future 原样传回调用方
+[ ok ] 异常之后线程池仍可继续工作
 [ ok ] 有界队列在背压下仍能完成全部 64 个任务
+[ ok ] 全部完成后队列为空
 [ ok ] 两个任务确实并发执行（latch 会合成功）
+[ ok ] shutdown() 返回时队列已清空
 [ ok ] shutdown() 会跑完已排队的 100 个任务
+[ ok ] shutdown_now() 丢弃排队任务
 [ ok ] shutdown_now() 只允许正在跑的那个任务完成
 [ ok ] 被丢弃的任务让 future 抛 broken_promise 而不是永远阻塞
 [ ok ] 停止后 submit() 抛异常而不是静默吞掉任务
 
-[perf] 50000 个空任务（含 future 开销）: 513952 tasks/s, 耗时 97.2955 ms
+[perf] 50000 个空任务（含 future 开销）: 513952 tasks/s, 耗时 97.2955 ms, checksum 1249975000
+[perf] 读数包含 submit/future 分配成本，仅用于量级参考；真实吞吐取决于任务体大小
+
+all thread_pool checks passed
 ```
 
-测量条件：i7-13650HX、20 逻辑核、clang 22（MSYS2 clang64，libc++）、`-O3`、未绑核、任务体为空（只返回一个 `int`）。这个数字的用途是**给出上限直觉**：如果你的任务只要 200 纳秒，那么用这个线程池分发它，开销是任务本身的十倍。
+测量条件：i7-13650HX、20 逻辑核、clang 22（MSYS2 clang64，libc++）、`-O3`、未绑核、任务体为空（只返回一个 `int`）。后台有编译或浏览器时这个数会掉到 35 万 tasks/s 上下，所以它只用来给**上限直觉**：如果你的任务只要 200 纳秒，那么用这个线程池分发它，开销仍是任务本身的十倍。
 
 ## 小结
 

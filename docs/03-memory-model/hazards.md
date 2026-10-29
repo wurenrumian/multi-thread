@@ -57,21 +57,21 @@ clang++ -std=c++23 -g -O1 -fsanitize=thread -fno-omit-frame-pointer race.cpp -o 
 ==================
 WARNING: ThreadSanitizer: data race (pid=24117)
   Write of size 8 at 0x0000005f2c10 by thread T1:
-    #0 main::$_0::operator()() const race.cpp:7:53 (race_tsan+0x2a1c)
+    #0 main::$_0::operator()() const race.cpp:30:53 (race_tsan+0x2a1c)
     #1 void std::__invoke_impl<void, main::$_0&>(...) thread:123
     #2 decltype(auto) std::__invoke<main::$_0&>(...) thread:99
     #3 std::thread::_State_impl<...>::_M_run() thread:244
 
   Previous read of size 8 at 0x0000005f2c10 by main thread:
-    #0 main race.cpp:11:24 (race_tsan+0x2b04)
+    #0 main race.cpp:34:24 (race_tsan+0x2b04)
 
   Location is global 'g_counter' of size 8 at 0x0000005f2c10 (race_tsan+0x4a10)
 
   Thread T1 (tid=24118, running) created by main thread at:
     #0 pthread_create tsan_interceptors_posix.cpp:1022
-    #1 main race.cpp:6:19
+    #1 main race.cpp:30:19
 
-SUMMARY: ThreadSanitizer: data race race.cpp:7:53 in main::$_0::operator()() const
+SUMMARY: ThreadSanitizer: data race race.cpp:30:53 in main::$_0::operator()() const
 ==================
 ```
 
@@ -277,6 +277,8 @@ private:
 };
 ```
 
+这个写法买到的是**异常安全**，不是**并发正确**：`staged` 是从锁内拷出的快照，如果别的线程在锁外这段时间里改过 `data_`，`swap` 会把这些修改整个覆盖掉——丢更新，而且不会有任何报错。它只适合"写者唯一、读者多个"的场景；多写者要么在锁内完成修改（接受更长的临界区），要么把数据做成写时复制的不可变快照。
+
 另外两条：析构函数不要抛（否则 `noexcept` 直接 `std::terminate`）；无锁代码里唯一会抛的地方通常是分配节点，把它放到 CAS 循环之外。
 
 ## 静态初始化顺序
@@ -356,5 +358,5 @@ int main() {
 1. 数据竞争是四条同时成立，其中“没有 happens-before”是你能改的那条；它不是“偶尔读到旧值”，而是 UB。
 2. TSan 报告要读两侧的栈、冲突对象与线程创建点；它不检查内存序，也不保证覆盖所有交错。
 3. 死锁用 `scoped_lock` 或锁层级打破循环等待；持锁调用回调是最常见的顺序反转入口。
-4. 异常安全靠“锁外准备、锁内 `noexcept` 交换”；静态初始化靠 `constinit` 与函数内静态变量。
+4. 异常安全靠“锁外准备、锁内 `noexcept` 交换”（后者只在单写者时成立）；静态初始化靠 `constinit` 与函数内静态变量。
 5. 信号处理函数里只用 async-signal-safe 调用与 lock-free 原子；其余一律转交给事件循环。

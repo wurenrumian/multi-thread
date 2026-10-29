@@ -56,8 +56,8 @@ LOC:   12345678   11234567   10987654   10543210   Local timer interrupts
 
 ```bash
 watch -n1 'grep -E "eth0|LOC" /proc/interrupts'
-# 或者两次采样做差
-awk '/eth0/ {for (i=2;i<=NF-2;i++) s+=$i} END {print s}' /proc/interrupts
+# 或者对整块网卡求和，隔一秒执行两次，两次结果相减就是每秒中断数
+awk '/eth0/ {for (i=2;i<=NF-2;i++) s+=$i} END {print s+0}' /proc/interrupts
 ```
 
 ## 3. IRQ 亲和：把中断赶到“非业务核”
@@ -172,7 +172,7 @@ awk '{printf "cpu%d dropped=%d squeeze=%d\n", NR-1, strtonum("0x"$2), strtonum("
 | 应用层轮询（`io_uring` IOPOLL） | 单队列 | 创建 ring 时指定 | 独占核，必须绑核 |
 
 ```cpp
-// Linux 专用：SO_BUSY_POLL 需要内核 4.5+ 与支持 ndo_busy_poll 的驱动。
+// Linux 专用：SO_BUSY_POLL 需要内核 3.11+ 与支持 ndo_busy_poll 的驱动。
 #include <sys/socket.h>
 
 #include <cstdio>

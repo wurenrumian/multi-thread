@@ -118,6 +118,7 @@ for (unsigned i = 0; i < nthreads; ++i) {
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <numeric>
@@ -260,6 +261,7 @@ node 0: working set 5 -> 37 MiB, chase 105.3 ns/access
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <thread>
@@ -271,9 +273,10 @@ int main() {
   ULONG highest = 0;
   GetNumaHighestNodeNumber(&highest);
 
+  std::atomic<unsigned> ready{0};  // 成功初始化的节点数（highest 只是最大编号）
   std::vector<std::jthread> workers;
   for (ULONG node = 0; node <= highest; ++node) {
-    workers.emplace_back([node] {
+    workers.emplace_back([node, &ready] {
       GROUP_AFFINITY mask{};
       if (!GetNumaNodeProcessorMaskEx(static_cast<USHORT>(node), &mask)) return;
 
@@ -286,12 +289,13 @@ int main() {
       if (slab == nullptr) return;
 
       std::memset(slab, 0, kBytes);  // 最后由本节点的线程触碰
+      ready.fetch_add(1, std::memory_order_relaxed);
       // 真实代码在这里把 slab 交给该节点的内存池，而不是 VirtualFree
       VirtualFree(slab, 0, MEM_RELEASE);
     });
   }
   workers.clear();  // jthread 析构时 join
-  std::printf("initialized %lu node(s)\n", highest + 1);
+  std::printf("initialized %u node(s)\n", ready.load());
   return 0;
 }
 ```
@@ -355,7 +359,7 @@ void init_local(void* p, std::size_t bytes, int node) {
 ::: warning 五个会让落点跑偏的操作
 1. **`fork()` 后的 COW**：子进程写共享页会复制一份新页，落点在**子进程当时的 CPU** 上，不是父进程的。两个进程共享同一块数据的假设在 NUMA 上不成立。
 2. **`record` 与 `replay` 的线程迁移**：first touch 之后线程被调度到另一个节点，页不会跟着走。线程迁移的代价在 [07 章](/07-affinity/linux)。
-3. **THP 折叠**：`khugepaged` 把 512 个 4 KiB 页折成一个 2 MiB 大页时，要求这 512 页在**同一个节点且物理连续**；跨节点的页无法折叠，所以碎在多个节点的缓冲区永远拿不到大页的好处。
+3. **THP 折叠**：`khugepaged` 把 512 个 4 KiB 页折成一个 2 MiB 大页时，要求这 512 页全部已分配、可写、且在**同一个节点**上；折叠本身是“另分配一个 2 MiB 页再把内容拷过去”，所以不要求原页物理连续，但跨节点的页一定折不了，碎在多个节点的缓冲区永远拿不到大页的好处。
 4. **`mmap` 文件页**：文件页的落点在 page cache 里，由**读文件的那个线程**决定，`mbind` 对文件页无效（`MPOL_BIND` 只管匿名页和私有映射的私有部分）。
 5. **分配器缓存**：`free` 之后内存回到分配器的缓存，`malloc` 再拿到时**不会重新缺页**，落点还是上一次的节点。换线程复用同一块内存，局部性可能就是错的。
 :::

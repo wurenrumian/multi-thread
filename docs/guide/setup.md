@@ -15,9 +15,9 @@ description: Windows clang（MSYS2 clang64）+ CMake + Ninja 的完整配置，�
 | CMake | 4.3.x | 使用 Ninja 生成器 |
 | Ninja | 1.13.x | 增量构建 |
 | 标准 | `-std=c++23` | `jthread`、`latch`、`barrier`、`semaphore`、`stop_token` 均可用 |
-| OpenMP | libomp（随 clang64 提供） | `-fopenmp` 已验证 |
+| OpenMP | libomp（`mingw-w64-clang-x86_64-llvm-openmp`，随 clang64 工具链安装） | `-fopenmp` 已验证 |
 
-本机参考配置：**i7-13650HX，14 核 20 线程（6 P-core + 8 E-core），24 MB L3，单 NUMA 节点**。注意“单 NUMA 节点”意味着本机无法直接复现跨节点访存实验——这类实验请用 WSL2 里的多节点模拟，或一台真正的双路服务器。但**绑核、大小核调度、伪共享、缓存层次**这些内容在本机都能完整验证。
+本机参考配置：**i7-13650HX，14 核 20 线程（6 P-core + 8 E-core），24 MB L3，单 NUMA 节点**。注意“单 NUMA 节点”意味着本机无法直接复现跨节点访存实验——WSL2 不会替你模拟出多个节点，能用的只有“宿主真的透传了 vNUMA”的机器或一台真正的双路服务器。但**绑核、大小核调度、伪共享、缓存层次**这些内容在本机都能完整验证。
 
 ::: warning 不要混用 ABI
 MSYS2 的 clang64 使用 MinGW-w64 运行库和 libc++，与 MSVC 构建的 `.lib`/`.dll` **二进制不兼容**。要么全用 clang64 生态的包，要么全用 MSVC。不要把一个 MSVC 编译的 TBB 链接进 clang64 程序。
@@ -143,13 +143,13 @@ cmake -S examples -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 | Superluminal | 极低开销采样，适合看线程时间线 | 商业软件，有试用 |
 | Tracy | 代码插桩的帧级/任务级时间线 | 开源，`vcpkg` 或源码集成 |
 | Process Explorer | 看线程、CPU 亲和性、句柄 | Sysinternals |
-| `Get-NumaHighestNodeNumber` 小程序 | 确认 NUMA 节点数 | 第 06 章正文代码，复制后编译 |
+| `GetNumaHighestNodeNumber` 小程序 | 确认 NUMA 节点数（注意返回值是最大编号） | 第 06 章正文代码，复制后编译 |
 
 Windows 没有 `perf`。采样靠 ETW，硬件计数器需要 VTune 或 `PresentMon` 这类工具。**不要拿任务管理器的 CPU 占用率当性能结论**，它既看不到线程迁移，也看不到缓存命中。
 
 ## 6. Linux / WSL2 上的 NUMA 与绑核
 
-跨 NUMA 节点、`isolcpus`、cgroup cpuset 这些实验需要 Linux。推荐 WSL2（Ubuntu 24.04）用于学习，真实结论请上双路服务器。
+跨 NUMA 节点、`isolcpus`、cgroup cpuset 这些实验需要 Linux。推荐 WSL2 用于学习：本书第 07 章的 Linux 输出是在 WSL2 的 **Fedora 44** 上取的，下面以 Ubuntu 24.04 为例给命令（两者包名不同，Fedora 用 `dnf install @development-tools clang cmake ninja-build numactl numactl-devel hwloc perf`）。真实结论请上双路服务器。
 
 ```bash
 sudo apt update

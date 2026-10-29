@@ -48,7 +48,7 @@ description: 并发、NUMA、绑核与性能优化的逐项检查表，适合 co
 
 ## E. NUMA
 
-- [ ] 知道目标机器有几个 NUMA 节点（`numactl --hardware` / `GetNumaHighestNodeNumber`）。
+- [ ] 知道目标机器有几个 NUMA 节点（`numactl --hardware`；Windows 上 `GetNumaHighestNodeNumber` 给的是**最大编号**，要按 `0..highest` 逐个查掩码才是真实节点列表）。
 - [ ] 线程与它主要访问的内存位于同一节点，或跨节点比例有测量。
 - [ ] 初始化阶段用正确的线程/策略做了 first-touch，而不是单线程 memset 全量内存。
 - [ ] 评估过 `--membind`、`--interleave`、`mbind`、`VirtualAllocExNuma` 的取舍。

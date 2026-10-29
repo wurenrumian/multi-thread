@@ -11,7 +11,7 @@ description: CAS 循环的正确写法、compare_exchange_weak 的伪失败、AB
 
 ## CAS 的两种形态
 
-`compare_exchange_expected(desired)` 的语义是：若当前值等于 `expected`，写入 `desired` 并返回 `true`；否则把当前值写回 `expected` 并返回 `false`。这个“失败时更新 `expected`”的副作用是循环能写短的关键。
+`compare_exchange(expected, desired)` 的语义是：若当前值等于 `expected`，写入 `desired` 并返回 `true`；否则把当前值写回 `expected` 并返回 `false`。这个“失败时更新 `expected`”的副作用是循环能写短的关键。
 
 | 操作 | 失败可能 | 适用位置 | 说明 |
 | --- | --- | --- | --- |

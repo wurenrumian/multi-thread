@@ -27,6 +27,7 @@ description: thread_local 的初始化与析构时机、线程池复用导致的
 ```cpp
 #include <cstdio>
 #include <string>
+#include <utility>
 
 struct Tracer {
   std::string name;

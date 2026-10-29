@@ -82,6 +82,7 @@ cat /sys/devices/system/cpu/cpu0/topology/core_id                # 0
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <thread>

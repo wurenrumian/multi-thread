@@ -51,7 +51,8 @@ Boost.Asio 是 C++ 生态里最完整的网络库，它的抽象只有三层：
 
 ```cpp
 // 可选依赖：Boost.Asio（Boost 1.91），未随仓库构建，也未在本机验证编译。
-// 需要 C++20 协程：-std=c++23，链接 -lboost_system（或 header-only 模式）。
+// 需要 C++20 协程：-std=c++23。Boost.System 自 1.69 起是 header-only，
+// 通常不用再显式链接 -lboost_system；Linux 上仍然需要 -pthread。
 #include <boost/asio.hpp>
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/use_awaitable.hpp>
@@ -148,7 +149,9 @@ static uv_timer_t g_timer;
 static void on_tick(uv_timer_t* timer) {
   printf("tick\n");
   // 这是重复定时器（间隔 1000 ms）；演示里第一次触发后就停掉。
+  // 句柄必须显式关闭，否则 uv_run 会一直等它，uv_loop_close 也会返回 UV_EBUSY。
   uv_timer_stop(timer);
+  uv_close((uv_handle_t*)timer, nullptr);
 }
 
 static void on_work(uv_work_t* req) {
@@ -227,7 +230,7 @@ int main() {
 | 对比项 | epoll | io_uring | IOCP |
 | --- | --- | --- | --- |
 | 模型 | 就绪通知 | 完成通知 | 完成通知 |
-| 批量提交 | 否 | 是（SQ 环） | 部分（`GetQueuedCompletionStatusEx`） |
+| 批量提交 | 否 | 是（SQ 环） | 否（提交是逐个 `WSARecv`/`WSASend`；`GetQueuedCompletionStatusEx` 只批量收割完成） |
 | 缓冲生命周期 | 应用自己管，简单 | 必须活到 CQE 到达 | 必须活到完成包到达 |
 | 文件 IO | 不支持（只能靠线程池） | 支持 | 支持 |
 | 平台 | Linux | Linux 5.1+ | Windows |

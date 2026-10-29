@@ -190,6 +190,8 @@ RunResult run_once(std::size_t batch) {
       // 消费者固定消费自己节点的队列；多节点时这决定了内存的落点。
       const unsigned home = static_cast<unsigned>(c) % active_nodes;
       if (want_pin) {
+        // 按 CPU 编号顺序绑核；真要多节点本地性，得按 guide::node_cpu_mask()
+        // 从自己节点的 CPU 里挑，而不是顺着编号取。
         const unsigned cpu = cpus[(kProducers + c) % cpus.size()];
         rep.pinned_cpu = cpu;
         rep.pin_ok = guide::pin_to(cpu);
@@ -227,7 +229,8 @@ RunResult run_once(std::size_t batch) {
       rep.cpu_start = guide::current_cpu();
       rep.node_start = guide::current_numa_node();
 
-      // 多节点时投到“下一个节点”，把跨节点代价变成一次显式的队列操作。
+      // 多节点时按“生产者编号 → 队列编号”投递：生产者按 cpus[0..1] 绑核，
+      // 所以 p=1 这一路通常就是跨节点投递，把远端访存变成一次显式的队列操作。
       const unsigned target = static_cast<unsigned>(p) % active_nodes;
       for (std::size_t i = 0; i < per_producer; ++i) {
         const std::uint64_t value = p + i * kProducers;

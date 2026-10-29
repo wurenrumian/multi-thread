@@ -169,8 +169,8 @@ int main() {
 int compute(int x) { return x * x; }
 
 int main() {
-  auto fa = std::async(std::launch::async, compute, 7);       // 一定在新线程上
-  auto fd = std::async(std::launch::deferred, compute, 9);    // 一定延迟
+  auto fa = std::async(std::launch::async, compute, 7);       // 一定立即执行（可能来自实现的线程池）
+  auto fd = std::async(std::launch::deferred, compute, 9);    // 一定延迟到 get/wait
 
   std::printf("async  ready=%d  deferred=%d\n",
               fa.wait_for(std::chrono::seconds(0)) == std::future_status::ready,
@@ -257,8 +257,9 @@ int step1() { return 1; }
 int step2(int) { return 2; }
 
 int chain_with_thread() {
-  // 办法一：再开一个线程去阻塞等待
-  return std::async(std::launch::async, [] { return step2(step1()); }).get();
+  // 办法一：先提交 step1，再起一个线程阻塞等它，拿到结果后跑 step2
+  auto f1 = std::async(std::launch::async, step1);
+  return std::async(std::launch::async, [&f1] { return step2(f1.get()); }).get();
 }
 
 int chain_blocking() {

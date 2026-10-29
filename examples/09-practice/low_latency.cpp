@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -171,14 +172,16 @@ std::vector<double> blocking_round_trips(int rounds, unsigned main_cpu, unsigned
 int main() {
   std::cout << "=== low latency handoff demo ===\n";
   const auto cpus = guide::available_cpus();
-  const unsigned main_cpu = guide::current_cpu();
-  const unsigned peer_cpu = cpus.size() >= 2 ? cpus[1] : main_cpu;
+  const unsigned peer_cpu = cpus.size() >= 2 ? cpus[1] : cpus[0];
 
   bool main_pinned = false;
   if (cpus.size() >= 2) {
     // 主线程也钉住：否则它自己在测量期间迁移，抖动会记到“等待方式”头上。
-    main_pinned = guide::pin_to(cpus[0]) && main_cpu != cpus[1];
+    main_pinned = guide::pin_to(cpus[0]);
   }
+  // 绑完再读一次：下面两个函数用 main_cpu 判断“对端是不是和自己同核”，
+  // 拿绑核前的旧值会让这个判断失准。
+  const unsigned main_cpu = guide::current_cpu();
 
   std::cout << "available cpus: " << cpus.size() << ", main on cpu "
             << guide::current_cpu() << (main_pinned ? " (pinned)" : " (unpinned)")

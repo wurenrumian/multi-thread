@@ -174,7 +174,7 @@ int main() {
 int main() {
   tbb::task_arena::constraints c;
   c.set_max_concurrency(4);
-  c.set_numa_id(0);  // 需要 oneTBB 2021.5 及以上
+  c.set_numa_id(0);  // constraints 在 oneTBB 2021.5 前后引入，各版本可用性以官方文档为准
 
   tbb::task_arena arena(c);
   std::atomic<int> executed{0};
@@ -191,7 +191,7 @@ int main() {
 }
 ```
 
-`constraints` 还能表达 `max_threads_per_core`（控制是否用满 SMT）和 `core_type`（在大小核机器上只挑 P-core 或 E-core）。这些约束是**建议而不是硬隔离**：arena 里的线程仍然由操作系统调度，`set_numa_id` 只是让 TBB 在这个节点的处理器掩码上创建线程，并不会阻止内核把别的进程调度到同一批核上。
+`constraints` 还能表达 `max_threads_per_core`（控制是否用满 SMT）和 `core_type`（在大小核机器上只挑 P-core 或 E-core）；`core_type` 是较新版本才补上的，用前查你所用版本的官方文档。这些约束是**建议而不是硬隔离**：arena 里的线程仍然由操作系统调度，`set_numa_id` 只是让 TBB 在这个节点的处理器掩码上创建线程，并不会阻止内核把别的进程调度到同一批核上。
 
 ::: warning 单节点机器上观察不到 NUMA 效果
 本机是 20 逻辑核的**单 NUMA 节点**，`set_numa_id(0)` 与不设置没有可测差异。要验证跨节点行为，需要双路机器或至少两个 NUMA node 的虚拟机，并用 `numastat`/`/proc/<pid>/numa_maps` 确认内存落点（方法见 [NUMA 感知的调度](/06-numa/scheduling)）。不要在没有多节点的环境里宣称“TBB 的 NUMA 优化有效”。
@@ -215,7 +215,7 @@ MSYS2 的 clang64 仓库里有预编译的 oneTBB，必须使用 `mingw-w64-clan
 pacman -S mingw-w64-clang-x86_64-tbb
 ```
 
-安装后头文件在 `/clang64/include/tbb`，库在 `/clang64/lib`。CMake 侧只需要 `find_package`，oneTBB 自带 config 文件，会导出 `TBB::tbb` 目标：
+安装后头文件在 `/clang64/include/tbb`（新版同时提供规范路径 `oneapi/tbb`，`tbb/` 下面是兼容用的转发头，两者都能用），库在 `/clang64/lib`。CMake 侧只需要 `find_package`，oneTBB 自带 config 文件，会导出 `TBB::tbb` 目标：
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
@@ -261,7 +261,7 @@ MSVC 构建的 `tbb12.lib` 与 clang64 的 `libtbb12.dll.a` 不能互换：异�
 | --- | --- | --- |
 | 总耗时随 grain 的变化 | 固定 `n`，扫 `{256, 4096, 65536, 1M}` | 曲线呈 U 形：左侧是调度开销，右侧是负载不均 |
 | 每个 worker 处理的任务数 | 在任务体里 `counts[this_task_arena::current_thread_index()]++` | 差异长期超过 2 倍说明任务粒度或数据分布有问题 |
-| CPU 利用率 | 任务管理器 / `perf stat -e task-clock` | 低于核数的 70% 通常是阻塞或粒度太细 |
+| CPU 利用率 | 任务管理器 / `perf stat -e task-clock`（Linux） | 低于核数的 70% 通常是阻塞或粒度太细 |
 
 输出形状如下。除了 `arena concurrency` 由机器决定（本机 20 逻辑核时通常报 20），其余数值必须自己测，不要照抄任何文章里的数字：
 

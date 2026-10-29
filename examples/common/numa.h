@@ -5,9 +5,9 @@
 // Linux  ：本示例不引入 libnuma，因此 current_numa_node() 返回 -1（未知），
 //          numa_node_count() 返回 1。降级是显式的：调用方拿到 -1 就知道
 //          “这台机器上我查不到”，而不是被悄悄告知“节点 0”。
-//          Linux 上要真实节点号，用 libnuma 的 numa_node_of_cpu()，或用
-//          numa_pipeline.md 里给的 /sys/devices/system/node/node*/cpulist
-//          解析法。
+//          Linux 上要真实节点号，用 libnuma 的 numa_node_of_cpu(sched_getcpu())
+//          （docs/09-practice/numa-pipeline.md 末尾给了替换写法），或者读
+//          /sys/devices/system/node/node*/cpulist 自己推。
 //
 // 单节点机器（大多数笔记本、部分云主机）上，所有 CPU 都属于节点 0；
 // 这时跨节点投递的代码路径不会被执行，示例会打印“降级”提示。

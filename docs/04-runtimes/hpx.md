@@ -85,7 +85,7 @@ int main() {
 编译（Linux，HPX 安装后提供包装器与 CMake 包）：
 
 ```bash
-# 方式一：包装器，自动带好 include 与链接参数
+# 方式一：包装器，自动带好 include 与链接参数（部分版本不提供这个脚本，装完先 which hpxcxx）
 hpxcxx -std=c++23 hello_hpx.cpp -o hello_hpx
 
 # 方式二：CMake

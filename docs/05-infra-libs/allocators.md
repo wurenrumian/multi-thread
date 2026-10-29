@@ -57,7 +57,7 @@ description: glibc malloc 的 arena 与锁争用、jemalloc/tcmalloc/mimalloc/sn
 | 归还策略 | 衰减式 purge，可后台线程 | 有后台释放 | 惰性/急切可配 | 惰性 |
 | NUMA | `percpu_arena` 可把 arena 绑到 CPU | per-CPU 模式天然跟随当前 CPU | 按节点分配段（见官方文档） | 有限 |
 | Windows | 可用，但生态偏 Linux | 可用 | **一等公民**，覆盖方式最简单 | 可用 |
-| 许可证 | BSD-2-Clause | Apache-2.0 | MIT | MIT |
+| 许可证 | BSD-2-Clause | Apache-2.0（gperftools 版为 BSD-3-Clause） | MIT | MIT |
 | 适合 | 长期运行、内存敏感的 Linux 服务 | Google 生态、需要成熟工具链 | 桌面/Windows、要求部署简单 | 超高核数、追求可扩展性 |
 
 几句必要的补充：
@@ -110,7 +110,7 @@ int main() {
 # 方式一：链接时替换（推荐，作用域清晰）
 clang++ -std=c++23 -O2 app.cpp -ljemalloc -o app
 
-# 方式二：运行时预加载（不用重编，但会影响所有依赖）
+# 方式二：运行时预加载（不用重编，但会影响所有依赖；路径以发行版为准）
 LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2 ./app
 
 # 验证真的换掉了
@@ -122,7 +122,7 @@ MALLOC_CONF=stats_print:true ./app 2>&1 | head -40
 
 ### Windows / MSYS2 clang64
 
-这里必须说清楚一件事：**Windows 上不存在真正的“全局替换”**。MinGW 编译出的每个 `.dll` 都在自己的导入表里写着 `malloc`/`free` 来自 `ucrtbase.dll`，你在 `.exe` 里定义一个同名符号，**不会**改变 DLL 内部的调用。所以：
+这里必须说清楚一件事：**Windows 上不存在真正的“全局替换”**。MinGW 编译出的每个 `.dll` 都在自己的导入表里写着 `malloc`/`free` 来自 C 运行时 DLL（clang64 目标的导入表是 `api-ms-win-crt-*` 这组转发 DLL，最终由 `ucrtbase.dll` 提供），你在 `.exe` 里定义一个同名符号，**不会**改变 DLL 内部的调用。所以：
 
 - 用 mimalloc 时，把 `mimalloc-override` 静态库链进**每个模块**，或者在需要覆盖的翻译单元里 `#include <mimalloc-override.h>`（它会同时接管 `malloc`/`free` 和 `operator new`/`delete`）。
 - 不要以为换了 exe 的分配器就换掉了整个进程；跨模块 `new`/`delete` 本来就不该发生，替换之后更容易暴露。
@@ -156,18 +156,22 @@ int main() {
   constexpr std::size_t kSizes[] = {16, 32, 64, 128, 512};
 
   std::atomic<std::uint64_t> sink{0};
+  // 让指针“逃逸”到编译器看不见的地方：否则 -O2 会把 malloc/free 整对删掉，
+  // 你会量到 1 ns/op 这种物理上不可能的数字。
+  std::atomic<void*> escape{nullptr};
 
   const auto t0 = std::chrono::steady_clock::now();
   {
     std::vector<std::jthread> threads;
     threads.reserve(kThreads);
     for (int t = 0; t < kThreads; ++t) {
-      threads.emplace_back([&sink, t] {
+      threads.emplace_back([&sink, &escape, t] {
         std::uint64_t local = 0;
         for (int i = 0; i < kOpsPerThread; ++i) {
           const std::size_t size = kSizes[(i + t) % 5];
           void* p = std::malloc(size);
-          // 写入首字节，避免编译器把整段优化掉，也触发真实的页触碰。
+          escape.store(p, std::memory_order_relaxed);
+          // 写入首字节：触发真实的页触碰，也让这次分配有可观测的副作用。
           *static_cast<unsigned char*>(p) = static_cast<unsigned char>(i);
           local += size;
           std::free(p);
@@ -189,6 +193,8 @@ int main() {
 
 跑法：把 `kThreads` 从 1 扫到核数，每个配置跑五轮取中位数，分别用默认分配器和替换后的分配器各做一遍。
 
+先确认基准本身没被优化掉：如果 `-O2` 下量到的是个位数纳秒甚至更小，多半是 `malloc`/`free` 被整对删除了（上面的 `escape` 就是防这个）。本机上这一项修好前后分别是 `0.7 ns/op` 和几十纳秒/次（20–60 ns 波动）——后者才是 CRT 堆的真实量级。
+
 ```powershell
 clang++ -std=c++23 -O2 -pthread bench_alloc.cpp -o bench_alloc.exe
 .\bench_alloc.exe
@@ -203,7 +209,7 @@ clang++ -std=c++23 -O2 -pthread bench_alloc.cpp -o bench_alloc.exe
 | 分配次数与大小分布 | `heaptrack`、`perf record -g` 里的 `malloc` 栈 | ETW 堆事件、WPA 的 Heap 视图 | 谁在热路径上分配 |
 | 分配器内部状态 | jemalloc `malloc_stats_print`、`mallinfo2` | mimalloc `mi_stats_print` | arena 数、缓存命中、脏页 |
 | 争用 | `perf lock`（新内核）、`perf c2c` | VTune Threading 分析 | 等锁时间、跨核缓存行转移 |
-| 常驻内存曲线 | `/proc/<pid>/status` 的 VmRSS | 任务管理器的提交大小（不可靠，优先用 ETW） | purge 策略是否合适 |
+| 常驻内存曲线 | `/proc/<pid>/status` 的 VmRSS | 任务管理器的“专用工作集”（近似 RSS；更准的做法是 ETW 或性能计数器） | purge 策略是否合适 |
 | 尾延迟 | 自己打点 p99/p999 | 同上 | 平均延迟变好但尾延迟变坏，是典型的换分配器翻车 |
 
 判断标准只有一条：**在真实负载下，p99 和 RSS 同时变好**。只有 ns/op 变好不算数——微基准里没有碎片，没有跨线程释放，也没有长时间运行后的 arena 膨胀。

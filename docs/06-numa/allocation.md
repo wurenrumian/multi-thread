@@ -266,7 +266,7 @@ Windows 上还有两点：
 
 | 现象 | 原因 | 后果 |
 | --- | --- | --- |
-| 开启 THP 后跨节点比例“变粗” | 2 MiB 内所有 4 KiB 页必须在同一节点且物理连续才能折叠 | 统计粒度从 4 KiB 变成 2 MiB，混住的边界页无法折叠 |
+| 开启 THP 后跨节点比例“变粗” | 2 MiB 内的 4 KiB 页必须都在同一节点才能折叠（折叠时会另分配一个大页并复制内容） | 统计粒度从 4 KiB 变成 2 MiB，混住的边界页无法折叠 |
 | first touch 的影响被放大 | 折叠发生在第一次触碰该 2 MiB 范围的线程上 | 一个线程的一次写，决定了 2 MiB（而不是 4 KiB）的落点 |
 | `madvise(MADV_HUGEPAGE)` 后内存不涨 | 需要 `khugepaged` 后台折叠，或 `madvise` + 触碰 | 短生命周期进程看不到效果 |
 | `mbind` 对已折叠的大页效果差 | 要么把大页拆开，要么整体迁移 | 迁移开销和失败率都更高，先 `MADV_NOHUGEPAGE` 再迁 |
@@ -282,7 +282,7 @@ grep AnonHugePages /proc/meminfo                    # 已折叠的总量
 
 - 需要**严格按页控制落点**的场景（小对象池、精细分片），用 `MADV_NOHUGEPAGE`，把粒度退回到 4 KiB。
 - 需要**大页降低 TLB 压力**的场景（数据库 buffer pool、向量检索），先按节点分配大块，再 `MADV_HUGEPAGE`，最后**用该节点的线程触碰**——顺序错了就白做。
-- THP 的细节（`khugepaged`、`defrag`、`/sys/kernel/mm/transparent_hugepage`）在 [08 章](/08-systems/cache)展开，这里只记一条：**大页让 NUMA 的错配代价按 512 倍放大**。
+- THP 的细节（`khugepaged`、`defrag`、`/sys/kernel/mm/transparent_hugepage`）在 [08 章](/08-systems/cache)展开，这里只记一条：**大页把 NUMA 错配影响的范围放大 512 倍**——错一次，错的是 2 MiB 而不是 4 KiB。
 
 ## 九、分配器与 NUMA
 
@@ -330,11 +330,13 @@ awk '/N[0-9]+=/{print}' /proc/$!/numa_maps | head -3
 
 Windows 上只能间接验证：**分配前后各看一次 `GetNumaAvailableMemoryNodeEx`**，掉了的那个节点就是落点；或者在 VTune 的内存访问分析里看 remote/local 比例（见 [测量与诊断](./measurement)）。
 
+本机（单节点）能验证的只有“命令跑不跑得通、策略字段对不对”：`numa_maps` 里永远只有 `N0=`，`--membind=1`、搬到节点 1 这类操作会直接失败（`EINVAL` 或 `ENODEV`）。**落点差异本身需要两个及以上节点才看得到**，不要在一台单节点机器上得出“membind 没用”的结论。
+
 ## 小结
 
 - 五种策略里，`BIND` 最严格（无回退，可能 OOM），`INTERLEAVE` 最“平均”（无局部性），`DEFAULT` 最省事（跟随触碰者）。
 - **顺序永远是：设策略 → 触碰**。反过来策略无效。
 - `numactl` 适合零改动验证；`mbind` / `set_mempolicy` 适合按对象或按线程控制；`numa_alloc_onnode` / `VirtualAllocExNuma` 适合“创建者不是使用者”的结构。
 - **interleave 只解决“所有节点等量访问”的场景**，写密集共享数据用它会更慢。
-- THP 把 NUMA 的粒度从 4 KiB 放大到 2 MiB，导致错配代价被放大 512 倍；分配器缓存会让落点随历史漂移。
+- THP 把 NUMA 的粒度从 4 KiB 放大到 2 MiB：一次错误的 first touch 决定的落点范围放大 512 倍（单次访存的延迟倍数不变），分配器缓存则会让落点随历史漂移。
 - Windows 只有“分配时指定节点”，没有策略和 interleave——这是平台能力的真实差距，不是配置问题。

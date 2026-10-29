@@ -63,12 +63,16 @@ grep -E '^numa_' /proc/vmstat
 # numa_pages_migrated 871     ← 真正搬了页的次数
 ```
 
+::: warning WSL2 的内核通常没有编进自动平衡
+在本机的 WSL2 内核（`6.18.54.1-microsoft-standard-WSL2`）上，`/proc/vmstat` 里只有 `numa_hit`、`numa_miss`、`numa_foreign`、`numa_interleave`、`numa_local`、`numa_other` 这六项：**`numa_pte_updates`、`numa_hint_faults`、`numa_pages_migrated` 以及 `/proc/sys/kernel/numa_balancing` 都不存在**，因为这份内核没有开启 `CONFIG_NUMA_BALANCING`。上面的输出来自一台开启了该特性、通常也不止一个节点的 Linux 机器，**不是本机验证的结果**。看到文件缺失不是配置错了，是特性没编进内核；要在 WSL2 里做这组实验，得换发行版内核或上裸金属。
+:::
+
 `numa_pages_migrated` 是最该盯的数字：它长期增长，说明内核在不停搬页——**要么你的程序有共享热点，要么策略配错了**。
 
 ## 二、开关与参数
 
 ```bash
-# 在 Linux / WSL2 下运行
+# 在 Linux / WSL2 下运行（WSL2 的内核里通常没有这个文件，见上一节）
 cat /proc/sys/kernel/numa_balancing        # 1 = 开
 echo 0 | sudo tee /proc/sys/kernel/numa_balancing   # 临时关（重启失效）
 ```
@@ -186,8 +190,8 @@ Seastar 把“线程与内存同节点”直接写进了运行时模型：
 
 - **每核一个 reactor（shard）**，一个核一个线程，不共享内存、不用锁（share-nothing）。
 - **shard 之间用消息传递**，跨 shard 调用要显式 `smp::submit_to(shard, fn)`，代价可见、可计量。
-- **内存按 shard 分配**，启动时每个 shard 在自己的节点上预留堆，并使用大页；`--hugepages` 与 `--cpuset` 一起决定“哪个 shard 在哪个核、用哪个节点的内存”。
-- 启动参数就体现了这一点：`--cpuset 0-15`（允许的核）、`--num-io-queues`（每 shard 一个 io 队列）、`--thread-affinity`（强制绑核）。
+- **内存按 shard 分配**，启动时每个 shard 在自己的节点上预留堆，并使用大页，于是“哪个 shard 在哪个核、碰哪块内存”是同一件事。
+- 启动参数就体现了这一点：`--cpuset 0-15`（允许的核）、`--smp`（shard 数）、`--num-io-queues`（每 shard 的 io 队列数）。默认每个 shard 绑定自己那颗核，不需要额外的开关。
 
 为什么它值得单独提：**它把第 06 和 07 章的内容变成了默认前提**。当你的每个线程只碰自己的数据、跑在自己的核上、内存来自自己的节点时，NUMA 问题不是“被优化掉了”，而是“在结构上不可能发生”。代价是灵活性：跨 shard 的共享状态必须显式设计，垃圾回收、全局索引这类需求会很难写。
 

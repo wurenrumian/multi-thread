@@ -6,7 +6,7 @@
 // 边界：
 //   * 超过 64 个逻辑 CPU 的 Windows 机器存在多个处理器组，这里的 pin_to() 只覆盖
 //     组 0，cpu >= 64 时返回 false。多组场景要用 SetThreadGroupAffinity /
-//     SetThreadSelectedCpuSets，见 07/affinity/windows。
+//     SetThreadSelectedCpuSets，见 docs/07-affinity/windows.md。
 //   * 亲和性是**约束**不是独占：其他线程仍可被调度到同一颗核上，除非你在
 //     Linux 上用 isolcpus / cpuset 把它隔离出去。
 //   * 绑核失败不是错误路径上的灾难：调用方应当把它当作“可能没生效”，并打印结果。

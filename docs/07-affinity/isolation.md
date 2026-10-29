@@ -116,10 +116,10 @@ isolcpus=domain,managed_irq,2-5 nohz_full=2-5 rcu_nocbs=2-5
 ```bash
 cat /proc/cmdline                          # 确认参数在
 cat /sys/devices/system/cpu/isolated       # 被隔离的 CPU 列表
-cat /sys/devices/system/cpu/nohz_full      # nohz_full 生效的 CPU
+cat /sys/devices/system/cpu/nohz_full      # nohz_full 生效的 CPU（内核没开 CONFIG_NO_HZ_FULL 时文件不存在）
 ```
 
-在本机 WSL2 上的实际输出（没有配置任何隔离）：
+在本机 WSL2（Fedora 44，内核 `6.18.54.1-microsoft-standard-WSL2`）上的实际输出（没有配置任何隔离）：
 
 ```text
 $ cat /proc/cmdline
@@ -131,10 +131,10 @@ $ cat /sys/devices/system/cpu/isolated
 （空）
 
 $ cat /sys/devices/system/cpu/nohz_full
-（空）
+cat: /sys/devices/system/cpu/nohz_full: No such file or directory
 ```
 
-两个文件都是空的，说明这台机器没有任何隔离核——这也解释了为什么前面所有绑核实验里，线程都会和系统线程共享 CPU。
+`isolated` 是空的，说明这台机器没有任何隔离核——这也解释了为什么前面所有绑核实验里，线程都会和系统线程共享 CPU。`nohz_full` 不是空的而是**根本不存在**：这份 WSL 内核没编进 `CONFIG_NO_HZ_FULL`，所以在 WSL2 里验证不了 tickless 相关的东西，看到报错不是参数写错了。
 
 ::: warning 隔离核要连超线程兄弟一起处理
 物理核的两个超线程共享执行单元和 L1/L2。只隔离 CPU 2 而不隔离它的兄弟 CPU 3，等于留了一扇后门：别的任务在 3 上跑，照样抢 2 的算力。要么把兄弟一起隔离，要么临时关掉 SMT（`echo off > /sys/devices/system/cpu/smt/control`）或在 BIOS 里禁用。

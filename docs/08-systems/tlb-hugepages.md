@@ -57,7 +57,7 @@ TLB miss 之后，硬件（或操作系统，看架构）要走一遍页表。�
 - 页表项落在 L3 或 DRAM：一次 miss 追加 50–150 ns，相当于把这次访存的成本翻倍。
 - 多核同时 walk 同一片区域：页表页本身也会成为争抢点（page walk 的伪共享）。
 
-用[缓存页](./cache)那个指针追逐程序可以间接看到它。同一个程序，只改工作集大小，在 i7-13650HX 上一次运行的结果：
+用[缓存页](./cache)那个步长遍历程序可以间接看到它（把工作集换掉、保持步长不变，或者在它基础上改成指针追逐）。同一个程序，只改工作集大小，在 i7-13650HX 上一次运行的结果：
 
 ```text
  working set         ns/hop
@@ -122,7 +122,10 @@ int main() {
 验证是否真的拿到了大页，看 `smaps` 里的 `AnonHugePages`：
 
 ```bash
-grep -i AnonHugePages /proc/self/smaps | awk '{s+=$2} END {print s " kB"}'
+# <pid> 是仍在运行的被测进程；程序先别退出，否则 smaps 里什么都读不到
+grep -i AnonHugePages /proc/<pid>/smaps | awk '{s+=$2} END {print s " kB"}'
+# 只想要汇总值可以读 smaps_rollup
+grep -i AnonHugePages /proc/<pid>/smaps_rollup
 # 期望：接近 1048576 kB（1 GiB）；若为 0，说明没合并成功
 ```
 

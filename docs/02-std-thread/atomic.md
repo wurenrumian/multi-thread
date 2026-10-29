@@ -7,7 +7,7 @@ description: atomic<T> 的能力边界、is_lock_free 的真实含义、CAS 循�
 
 <span class="chapter-meta">02 / STD THREAD · 约 15 分钟</span>
 
-原子类型保证两件事：**这个操作不可分割**，以及（配合内存序）**它的结果对其它线程可见**。它不保证多个变量之间的一致，不保证一定无锁，也不保证更快。把这三句话记牢，能避开本章一半的坑：`atomic` 不是"更快的 `mutex`"，而是"变量的访问方式"；`is_lock_free()` 返回 `false` 时，你的原子变量内部藏着一把锁；CAS 循环在竞争激烈时，可能比直接加锁慢一倍。
+原子类型保证两件事：**这个操作不可分割**，以及（配合内存序）**它的结果对其它线程可见**。它不保证多个变量之间的一致，不保证一定无锁，也不保证更快。把这三句话记牢，能避开本章一半的坑：`atomic` 不是"更快的 `mutex`"，而是"变量的访问方式"；`is_lock_free()` 返回 `false` 时，你的原子变量内部藏着一把锁；CAS 循环在竞争激烈时，可能比直接加锁慢近一倍。
 
 ## atomic&lt;T&gt; 能做什么
 
@@ -22,7 +22,7 @@ description: atomic<T> 的能力边界、is_lock_free 的真实含义、CAS 循�
 
 所有操作默认使用 `std::memory_order_seq_cst`，这是最强的顺序，也是最容易写对的起点。什么时候可以放松、放松后允许哪些重排，属于第 03 章《内存模型与无锁》的内容；本章只提醒一句：**在没有测量和推理之前，不要为了"性能"随手写 `relaxed`**。
 
-`atomic<T>` 对 `T` 有要求：必须是可平凡复制（trivially copyable）的类型。`std::string`、`std::vector` 不行；`struct { int a; double b; }` 可以。聚合类型在 C++20 起可以直接初始化：`std::atomic<Point> p{Point{1, 2}};`。
+`atomic<T>` 对 `T` 有要求：必须是可平凡复制（trivially copyable）的类型。`std::string`、`std::vector` 不行；`struct { int a; double b; }` 可以。从 `T` 构造原子对象从 C++11 起就支持（`std::atomic<Point> p{Point{1, 2}};`）；C++20（P0883）改的是**默认构造**——`std::atomic<Point> p{};` 现在保证值初始化成 `Point{}`，而 C++17 及以前默认构造之后内容不确定。
 
 ## 原子操作不保证的三件事
 
@@ -40,7 +40,7 @@ description: atomic<T> 的能力边界、is_lock_free 的真实含义、CAS 循�
 #include <cstdio>
 #include <new>
 
-struct Twelve  { long long a; int b; };
+struct Twelve  { long long a; int b; };          // 12 字节字段，sizeof 为 16（尾部填充）
 struct Sixteen { long long a; long long b; };
 struct ThirtyTwo { long long a, b, c, d; };
 
@@ -76,6 +76,7 @@ atomic<long long>    8     8         1      1
 atomic<12 bytes>    16    16         1      0
 atomic<16 bytes>    16    16         1      0
 atomic<32 bytes>    32     8         0      0
+hardware_destructive_interference_size = 64
 ```
 
 三个结论：
@@ -236,4 +237,4 @@ fetch_add on 8-byte   :    12.1 ns/op
 - 循环用 `compare_exchange_weak`，一次性判断用 `strong`；失败后 `expected` 已更新，不要重新 `load`。
 - `atomic_flag` 是唯一保证无锁的类型，自旋锁必须配退让策略，且临界区不能阻塞。
 - `atomic_ref` 只让通过它的访问变原子，且要求对齐；混用普通访问等于没加。
-- 高竞争下的 CAS 循环可能比 `mutex` 慢一倍，原因是重试流量与缓存行争抢，不是"原子指令慢"。
+- 高竞争下的 CAS 循环可能比 `mutex` 慢近一倍，原因是重试流量与缓存行争抢，不是"原子指令慢"。

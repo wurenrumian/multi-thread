@@ -87,7 +87,7 @@ Eigen::Map<Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
 
 oneDNN（原 MKL-DNN）是 Intel 的深度学习原语库，抽象层次比 Eigen 低一档也高一档：你要自己管理内存对象和“内存格式”，换来的是针对具体形状 JIT 生成的微内核。
 
-它的核心概念只有四个：`engine`（在哪个设备上算）、`stream`（执行队列）、`memory::desc`（形状 + 数据类型 + **布局标签**）、`primitive`（算子）。布局标签是关键——oneDNN 内部喜欢 `nChw16c` 这种分块布局，因为卷积在分块布局上才能用满向量单元。你给它一个普通 `nchw` 的输入，它会先做一次 `reorder`（重排），这次重排本身要花时间。
+它的核心概念只有四个：`engine`（在哪个设备上算）、`stream`（执行队列）、`memory::desc`（形状 + 数据类型 + **布局标签**）、`primitive`（算子）。布局标签是关键——oneDNN 内部喜欢 `nChw16c` 这种分块布局，因为卷积在分块布局上才能用满向量单元（3.x 起标签改成了 `acdb` 这类新命名，旧标签的存废以官方文档为准）。你给它一个普通 `nchw` 的输入，它会先做一次 `reorder`（重排），这次重排本身要花时间。
 
 | 特征 | 含义 | 对你的影响 |
 | --- | --- | --- |

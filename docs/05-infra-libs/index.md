@@ -77,7 +77,7 @@ header-only 只免掉“链接哪个 `.lib`”，没免掉 ODR。同一个头文
 | `rigtorp/SPSCQueue`、`MPMCQueue` | MIT | 同上 |
 | Boost（含 Asio、Lockfree） | Boost Software License 1.0 | 宽松，无需公开衍生代码 |
 | jemalloc | BSD-2-Clause | 宽松 |
-| tcmalloc | Apache-2.0 | 含专利授权，注意 NOTICE |
+| tcmalloc（Abseil 版） | Apache-2.0 | 含专利授权，注意 NOTICE；gperftools 里的老版本是 BSD-3-Clause |
 | mimalloc、snmalloc、libuv | MIT | 宽松 |
 | Google Highway、oneDNN | Apache-2.0 | 同上 |
 | xsimd、Tracy | BSD-3-Clause | 多一条“不得用作者名义背书” |

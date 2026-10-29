@@ -70,7 +70,7 @@ ET 的三条铁律：非阻塞 fd、循环读到 `EAGAIN`、写端要处理 `EPO
 #include <cstdio>
 #include <cstring>
 
-int drain(int epfd, int fd) {
+int drain(int fd) {
     char buf[64 * 1024];
     for (;;) {
         const ssize_t n = ::read(fd, buf, sizeof buf);
@@ -91,7 +91,7 @@ int main() {
 
     epoll_event out[16];
     const int n = epoll_wait(epfd, out, 16, -1);
-    if (n > 0 && (out[0].events & EPOLLIN) != 0) std::printf("drain=%d\n", drain(epfd, 0));
+    if (n > 0 && (out[0].events & EPOLLIN) != 0) std::printf("drain=%d\n", drain(0));
     ::close(epfd);
 }
 ```

@@ -41,7 +41,7 @@ flowchart LR
 
 | 维度 | `std::async` / `std::future` | sender/receiver |
 | --- | --- | --- |
-| 启动时机 | 调用即启动（`async`） | 构造不启动，`start` 才启动 |
+| 启动时机 | 调用即启动（`async`；`std::launch::deferred` 除外） | 构造不启动，`start` 才启动 |
 | 执行位置 | 由实现决定（可能新开线程） | 由 scheduler 显式指定，可切换 |
 | 组合 | 无，只能 `get()` 阻塞后手工串联 | `then`/`when_all`/`let_value` 等组合子 |
 | 取消 | 无（`stop_token` 需自己接） | `set_stopped` + stop token 查询，贯穿全链 |
@@ -123,7 +123,7 @@ int main() {
 | `upon_error(f)` / `upon_stopped(f)` | 处理错误/取消通道 | `try/catch` + 状态标志 |
 | `transfer(sched)` | 把后续工作切到另一个 scheduler | 无，只能换线程重投递 |
 | `schedule_from(sched, s)` | 完成后在指定 scheduler 上恢复 | 无 |
-| `bulk(n, f)` | 对 `0..n-1` 并行执行 `f` | 手写 `parallel_for` |
+| `bulk(n, f)` | 对 `0..n-1` 的每个索引调用 `f`（是否真并行由 scheduler 决定） | 手写 `parallel_for` |
 | `split(s)` / `into_variant(s)` | 多播 / 归一化值类型 | `shared_future` / 变体 |
 
 `let_value` 和 `then` 的区别值得单独记：`then` 的函数返回**值**，`let_value` 的函数返回**sender**。前者用于“算下一步”，后者用于“下一步要在别的地方、用别的并发度执行”。这也是 sender 能表达动态依赖图的原因——下一步的形状可以依赖上一步的结果。

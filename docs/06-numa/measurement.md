@@ -85,10 +85,9 @@ awk '{ n0=""; n1=""; for(i=1;i<=NF;i++){ if($i ~ /^N0=/) n0=$i; if($i ~ /^N1=/) 
        if (n0 != "" && n1 != "") print $1, $2, n0, n1 }' /proc/PID/numa_maps | head -20
 ```
 
-输出形如：
+输出形如（只列出两个节点上都落了页的 VMA）：
 
 ```text
-7f2c00000000 default anon=262144 N0=262144
 7f3a40000000 default anon=262144 N0=131072 N1=131072
 7f4b80000000 interleave:0-1 anon=524288 N0=262144 N1=262144
 ```

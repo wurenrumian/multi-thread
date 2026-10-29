@@ -80,7 +80,7 @@ perf report --stdio --sort dso,symbol | head -40
 **`perf c2c`：谁在抢同一条缓存行。**
 
 ```bash
-perf c2c record -u ./app
+perf c2c record ./app
 perf c2c report --stdio
 ```
 
@@ -153,7 +153,7 @@ Tracy 的开销极低（未连接的宏展开为空），适合长时间运行�
 | 内存落在哪个节点 | `numastat -p <pid>` / `numastat -m` |
 | 系统调用次数 | `strace -c -f -p <pid>` |
 | 哪个文件在被反复打开 | `strace -e trace=openat -f ./app` |
-| 调度延迟分布 | `bpftrace -e 'tracepoint:sched:sched_switch { @[comm] = hist(nsecs - @ts[comm]); @ts[comm] = nsecs }'` |
+| 每次调度的运行时长分布 | `bpftrace -e 'tracepoint:sched:sched_switch { if (@ts[tid]) { @us[comm] = hist((nsecs - @ts[tid]) / 1000); } @ts[tid] = nsecs; }'`（`if` 是必要的，第一次切换时 `@ts[tid]` 还不存在） |
 | 谁在等锁 | `bpftrace -e 'kprobe:futex_wait { @[ustack] = count(); }'`（需符号） |
 | 内核栈采样 | `perf record -e cpu-clock -g -a -- sleep 5` |
 | IO 每次传输多慢 | `iostat -x 1` 的 `await`、`aqu-sz` |
@@ -218,7 +218,9 @@ void touch_pages(char* p, std::size_t bytes, std::size_t page) {
 
 int main() {
     constexpr std::size_t kBytes = 64ull << 20;
-    auto buf = std::make_unique<char[]>(kBytes);
+    // 注意用 make_unique_for_overwrite：make_unique<char[]>(n) 会值初始化
+    // （清零）整块内存，缺页就发生在计时开始之前，第一遍也就测不出缺页了。
+    auto buf = std::make_unique_for_overwrite<char[]>(kBytes);
     {
         ScopedTimer t{"first touch 64 MiB"};
         touch_pages(buf.get(), kBytes, 4096);
@@ -230,7 +232,7 @@ int main() {
 }
 ```
 
-它输出的两行会差一个数量级：第一遍包含 16384 次缺页，第二遍全是命中。**这个差值本身就是证据**——如果你在测别的操作时看到类似形状，说明测量被缺页污染了。
+它输出的两行会差一个数量级（本机量级：十几毫秒对几百微秒）：第一遍包含 16384 次缺页，第二遍全是命中。**这个差值本身就是证据**——如果你在测别的操作时看到类似形状，说明测量被缺页污染了。反过来，如果你的第一遍几乎没有变慢，先确认内存是不是在计时开始前就已经被写过（构造时清零、`resize`、上一次使用留下的痕迹），而不是急着下“缺页很便宜”的结论。
 
 ## 10. 采集纪律
 

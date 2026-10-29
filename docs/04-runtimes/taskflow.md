@@ -115,7 +115,7 @@ int main() {
 | --- | --- | --- |
 | `tf::Executor ex;` | 线程数默认等于 `std::thread::hardware_concurrency()` | 在大小核机器上会开到 20 个，未必最优 |
 | `tf::Executor ex(8);` | 固定 8 个 worker | 最常见的显式配置 |
-| `ex.run(flow)` | 提交一次执行，返回 `tf::Future<void>` | 图可以被多个线程同时提交，执行器是线程安全的 |
+| `ex.run(flow)` | 提交一次执行，返回 `tf::Future<void>` | 执行器本身是线程安全的；但图对象不是——同一张图不要被多个线程同时运行，需要并发就各建一份 |
 | `ex.run_n(flow, k)` | 连续执行 k 次 | 每次仍然从根节点重新开始 |
 | `ex.wait_for_all()` | 等执行器上所有任务结束 | 进程退出前调用，避免析构顺序问题 |
 | `ex.num_workers()` | 读取 worker 数 | 与 `hardware_concurrency` 对照，确认没开到不该开的核上 |
@@ -209,7 +209,7 @@ auto parent = flow.emplace([](tf::Subflow& sf) {
 3. 主线程汇总：
    - 关键路径 = 从起点到终点最长的依赖链耗时之和
    - 实际总时长 = 最后一个 end - 第一个 start
-   - 并行效率 = 关键路径 / 实际总时长
+   - 关键路径占比 = 关键路径 / 实际总时长（越接近 1 越说明图已经跑满）
 ```
 
 判读方法：

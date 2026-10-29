@@ -240,7 +240,7 @@ int main() {
 | `std::thread` 构造 | 构造函数完成 happens-before 新线程开始执行 |
 | `std::thread::join` 返回 | 该线程的全部操作 happens-before `join` 之后的代码 |
 | `std::future::get` / `wait` | 结果的就绪 happens-before `get` 返回 |
-| `std::latch::arrive` / `count_down` | 计数归零 happens-before 所有 `wait` 返回 |
+| `std::latch::count_down` / `arrive_and_wait` | 计数归零 happens-before 所有 `wait` 返回 |
 | `std::condition_variable` 的 notify | 解锁 + 通知 → 被唤醒的 `wait` 返回时持有锁，且看到通知前的写 |
 | `std::atomic` 的 release/acquire | 显式建立，需要你自己配对 |
 

@@ -30,6 +30,7 @@ flowchart LR
 ## 基本用法
 
 ```cpp
+#include <chrono>
 #include <cstdio>
 #include <stop_token>
 #include <thread>
@@ -93,6 +94,7 @@ int main() {
 后台线程往往睡在条件变量上，而 `stop_requested()` 不会自己唤醒它。`stop_callback` 就是桥：
 
 ```cpp
+#include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <mutex>
@@ -223,7 +225,8 @@ void shutdown() {
 | 工作线程的等待方式 | 停止请求 → 线程记录退出时刻 |
 | --- | --- |
 | `cv.wait(lock, token, pred)`（可停止等待） | 约 35 µs |
-| 每 1 ms 轮询一次 `stop_requested()` | 约 37 µs |
+| `sleep_for` 轮询 `stop_requested()`（睡眠周期几十微秒） | 约 37 µs |
+| `sleep_for` 轮询 `stop_requested()`（周期写成 1 ms） | 约 8 ms——`sleep_for(1ms)` 在 Windows 上实际睡 15.6 ms |
 | 忙等轮询（烧满一个核） | 约 5.8 µs |
 
 ```cpp
@@ -259,7 +262,7 @@ int main() {
 三个数字读法不同：
 
 - **35 µs 是"线程在睡觉"时的唤醒延迟**，由调度器决定，和原语无关。
-- **1 ms 轮询平均也是 37 µs**，因为睡眠周期是 1 ms，平均值约半个周期——但最坏情况接近 1 ms。**平均值会骗人，取消延迟要看最坏值。**
+- **轮询的平均延迟约半个睡眠周期，最坏接近一个周期**。周期取几十微秒时就是 37 µs 这个量级；如果周期写成 1 ms，别按"平均 0.5 ms"估算——`sleep_for(1ms)` 在 Windows 上实际要睡 15.6 ms（见[成本模型](/01-foundations/cost-model)），平均检出延迟也随之变成毫秒级。**平均值会骗人，取消延迟要看最坏值。**
 - **忙等 5.8 µs 换来的是一整颗核**，只适合隔离核上的低延迟线程。
 
 如果线程正在做一段 10 ms 的计算，那么无论用哪种等待方式，取消延迟都至少 10 ms。**检查点的密度决定了取消延迟的上界**，这是设计阶段就要算的账。
@@ -280,4 +283,4 @@ int main() {
 - `stop_source` 是唯一的请求方，`stop_token` 可拷贝只读，`request_stop()` 只有第一次返回 `true`。
 - `jthread` 在析构时自动 `request_stop()` + `join()`；手动 `join()` 前必须自己请求停止，否则会等一个没人叫醒的等待者。
 - `stop_callback` 在调用 `request_stop()` 的线程上同步执行，析构会等回调结束，所以回调必须又短又不取锁。
-- 取消延迟由检查点密度和调度器决定：睡眠中的线程约几十微秒，1 ms 轮询的最坏情况接近 1 ms，忙等最快但烧核。
+- 取消延迟由检查点密度和调度器决定：睡眠中的线程约几十微秒；轮询约半个睡眠周期，但 Windows 上 `sleep_for(1ms)` 实际睡 15.6 ms，要按真实周期算；忙等最快，代价是烧掉一颗核。
