@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 420" fill="none" role="img" aria-label="双路 NUMA 拓扑与线程绑核示意">
+  <defs>
+    <linearGradient id="node" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f766e" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#14b8a6" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+
+  <g font-family="'JetBrains Mono', Consolas, monospace">
+    <text x="24" y="28" fill="#94a3b8" font-size="11" letter-spacing="2">NUMA TOPOLOGY</text>
+    <text x="456" y="28" fill="#d97706" font-size="11" text-anchor="end" letter-spacing="1">thread → core</text>
+  </g>
+
+  <!-- node 0 -->
+  <rect x="18" y="52" width="196" height="316" rx="14" fill="url(#node)" stroke="#0f766e" stroke-opacity=".55"/>
+  <text x="36" y="80" fill="#0d9488" font-size="12" font-family="'JetBrains Mono', Consolas, monospace" letter-spacing="1.5">NODE 0</text>
+  <text x="196" y="80" fill="#94a3b8" font-size="10" text-anchor="end" font-family="'JetBrains Mono', Consolas, monospace">dist 10</text>
+
+  <!-- cores node 0 -->
+  <g>
+    <rect x="36" y="98" width="70" height="52" rx="8" fill="url(#core)"/>
+    <rect x="118" y="98" width="70" height="52" rx="8" fill="url(#core)"/>
+    <rect x="36" y="164" width="70" height="52" rx="8" fill="url(#core)"/>
+    <rect x="118" y="164" width="70" height="52" rx="8" fill="url(#core)"/>
+    <g fill="#d1faf5" font-size="10" font-family="'JetBrains Mono', Consolas, monospace" text-anchor="middle">
+      <text x="71" y="129">C0</text>
+      <text x="153" y="129">C1</text>
+      <text x="71" y="195">C2</text>
+      <text x="153" y="195">C3</text>
+    </g>
+  </g>
+
+  <!-- memory node 0 -->
+  <rect x="36" y="240" width="152" height="46" rx="8" fill="#0b1118" stroke="#14b8a6" stroke-opacity=".5"/>
+  <text x="112" y="268" fill="#5eead4" font-size="11" text-anchor="middle" font-family="'JetBrains Mono', Consolas, monospace">DRAM 0</text>
+  <text x="112" y="316" fill="#94a3b8" font-size="10" text-anchor="middle" font-family="'JetBrains Mono', Consolas, monospace">local access ~80ns</text>
+
+  <!-- node 1 -->
+  <rect x="266" y="52" width="196" height="316" rx="14" fill="url(#node)" stroke="#0f766e" stroke-opacity=".55"/>
+  <text x="284" y="80" fill="#0d9488" font-size="12" font-family="'JetBrains Mono', Consolas, monospace" letter-spacing="1.5">NODE 1</text>
+  <text x="444" y="80" fill="#94a3b8" font-size="10" text-anchor="end" font-family="'JetBrains Mono', Consolas, monospace">dist 21</text>
+
+  <g>
+    <rect x="284" y="98" width="70" height="52" rx="8" fill="url(#core)"/>
+    <rect x="366" y="98" width="70" height="52" rx="8" fill="url(#core)"/>
+    <rect x="284" y="164" width="70" height="52" rx="8" fill="url(#core)"/>
+    <rect x="366" y="164" width="70" height="52" rx="8" fill="url(#core)"/>
+    <g fill="#d1faf5" font-size="10" font-family="'JetBrains Mono', Consolas, monospace" text-anchor="middle">
+      <text x="319" y="129">C4</text>
+      <text x="401" y="129">C5</text>
+      <text x="319" y="195">C6</text>
+      <text x="401" y="195">C7</text>
+    </g>
+  </g>
+
+  <rect x="284" y="240" width="152" height="46" rx="8" fill="#0b1118" stroke="#14b8a6" stroke-opacity=".5"/>
+  <text x="360" y="268" fill="#5eead4" font-size="11" text-anchor="middle" font-family="'JetBrains Mono', Consolas, monospace">DRAM 1</text>
+  <text x="360" y="316" fill="#94a3b8" font-size="10" text-anchor="middle" font-family="'JetBrains Mono', Consolas, monospace">local access ~80ns</text>
+
+  <!-- interconnect -->
+  <path d="M214 210h52" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 4"/>
+  <circle cx="240" cy="210" r="9" fill="#0b1118" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="240" y="214" fill="#fbbf24" font-size="8" text-anchor="middle" font-family="'JetBrains Mono', Consolas, monospace">N</text>
+  <text x="240" y="192" fill="#fbbf24" font-size="9" text-anchor="middle" font-family="'JetBrains Mono', Consolas, monospace">UPI</text>
+
+  <!-- threads -->
+  <g font-family="'JetBrains Mono', Consolas, monospace" font-size="10">
+    <circle cx="71" cy="129" r="6" fill="#fbbf24" stroke="#0b1118" stroke-width="2"/>
+    <circle cx="153" cy="195" r="6" fill="#fbbf24" stroke="#0b1118" stroke-width="2"/>
+    <circle cx="319" cy="129" r="6" fill="#5eead4" stroke="#0b1118" stroke-width="2"/>
+    <circle cx="401" cy="195" r="6" fill="#5eead4" stroke="#0b1118" stroke-width="2"/>
+  </g>
+
+  <text x="240" y="392" fill="#94a3b8" font-size="10" text-anchor="middle" font-family="'JetBrains Mono', Consolas, monospace">pin thread · allocate local · avoid remote hop</text>
+</svg>
