@@ -45,6 +45,8 @@ description: glibc malloc 的 arena 与锁争用、jemalloc/tcmalloc/mimalloc/sn
 在 Linux 上，判断是不是分配器问题最快的一条命令是看 `mmap`/`brk` 的调用频率和 `strace -c -f` 里的占比；再看多线程下 `perf record` 的火焰图里 `_int_malloc`/`_int_free` 占多少。占比低于 5% 时，替换分配器的收益上限就是 5%。
 :::
 
+要自己写分配器、或者比较不同实现为什么这么设计，见 [分配器的设计维度](./allocator-design)：那一页把分配器拆成八个互相牵制的决定。
+
 ## 2. 四个主流分配器
 
 | 维度 | jemalloc | tcmalloc | mimalloc | snmalloc |

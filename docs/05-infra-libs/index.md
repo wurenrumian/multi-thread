@@ -105,6 +105,7 @@ header-only 只免掉“链接哪个 `.lib`”，没免掉 ODR。同一个头文
 | --- | --- | --- |
 | [无锁队列](./lockfree-queues) | SPSC/MPSC/MPMC 怎么选，内存序怎么写 | 可编译的 SPSC 环形队列，一张选型表 |
 | [内存分配器](./allocators) | 默认分配器哪里慢，换哪个 | 四个分配器的差异表，替换与测量步骤 |
+| [分配器的设计维度](./allocator-design) | 八个设计抉择怎么互相牵制，路线怎么组合 | 八层决策表，三条选型路线 |
 | [SIMD](./simd) | 自动向量化的边界，库补什么 | AoS→SoA 的改法，Highway 与纯标准库两版 |
 | [数值库](./numerics) | 何时必须用库，线程数怎么配 | Eigen/oneDNN/BLAS 的边界与嵌套并行 |
 | [网络与事件循环](./networking) | Reactor 与 Proactor 的差别 | Asio 三件套、io_uring 模型、背压清单 |

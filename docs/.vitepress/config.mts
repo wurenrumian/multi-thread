@@ -116,6 +116,7 @@ export default withMermaid(
           ['本章导读', 'index'],
           ['无锁队列', 'lockfree-queues'],
           ['内存分配器', 'allocators'],
+          ['分配器的设计维度', 'allocator-design'],
           ['SIMD 与向量化', 'simd'],
           ['数值与深度学习库', 'numerics'],
           ['网络与事件循环', 'networking'],
